@@ -1,0 +1,6 @@
+dependencies:
+- name: traefik
+  repository: https://helm.traefik.io/traefik
+  version: 35.1.0
+digest: sha256:25829ea2ab6a5a4bc5e106f1331eda4875d0f1d0d3b33a7bbd87e766f2fb4fd6
+generated: "2026-12-09T22:58:13.235182+09:00"

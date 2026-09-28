@@ -1,0 +1,6 @@
+dependencies:
+- name: sealed-secrets
+  repository: https://bitnami.github.io/sealed-secrets
+  version: 2.17.1
+digest: sha256:8fda607e8d7166195fdbf65cb3fe52587415af7fb4bdb84b15e658282db19b45
+generated: "2026-12-09T22:58:02.290991+09:00"

@@ -1,0 +1,6 @@
+dependencies:
+- name: gitlab-runner
+  repository: https://charts.gitlab.io
+  version: 0.90.1
+digest: sha256:6d705f44aebea1604777942044fa205edbbbcb77076bc0be1de3fb045e20c932
+generated: "2026-12-09T22:57:56.424134+09:00"
