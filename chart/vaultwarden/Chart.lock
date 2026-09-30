@@ -1,0 +1,6 @@
+dependencies:
+- name: vaultwarden
+  repository: https://guerzon.github.io/vaultwarden
+  version: 0.46.2
+digest: sha256:e328ca145736bbe0e58c431e3621e7be8c447652f4185925bdacbf9b99205076
+generated: "2026-12-09T22:58:17.263161+09:00"
