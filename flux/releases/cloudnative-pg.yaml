@@ -10,6 +10,8 @@ spec:
   releaseName: cloudnative-pg
   targetNamespace: cnpg-system
   storageNamespace: cnpg-system
+  dependsOn:
+    - name: cert-manager
   install:
     crds: CreateReplace
   upgrade:
