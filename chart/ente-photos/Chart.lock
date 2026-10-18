@@ -1,0 +1,6 @@
+dependencies:
+- name: ente-photos
+  repository: https://l4gdev.github.io/helm-charts
+  version: 0.2.0
+digest: sha256:d209caf931b8e454f7739bb712dd91aa4c8a0cf31d10f4a38b6bd59c44ab5e8c
+generated: "2026-12-09T22:57:43.993025+09:00"
