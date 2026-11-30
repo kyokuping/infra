@@ -7,6 +7,7 @@ resources:
   - arc-runner-set.yaml
   - gitlab-runner.yaml
   - tailscale-operator.yaml
+  - tailscale-operator-oauth-sealed.yaml
   - traefik-proxy.yaml
   - simple-jev.yaml
   - rook-ceph.yaml
