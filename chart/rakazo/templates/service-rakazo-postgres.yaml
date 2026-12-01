@@ -1,0 +1,15 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: rakazo-postgres
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+  namespace: rakazo
+spec:
+  selector:
+    app: rakazo-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+{{- end }}

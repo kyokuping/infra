@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rakazo-values
+  namespace: flux-system
+data:
+  values.yaml: |
+    config:
+      RAKAZO_HOST: rakazo.kyoku.dev
+      BETTER_AUTH_URL: https://rakazo.kyoku.dev
+      WEB_ORIGIN: https://rakazo.kyoku.dev
+      API_URL: https://rakazo.kyoku.dev
+      TRUSTED_PROXIES: rakazo-web-peers.rakazo.svc.cluster.local,rakazo-ingress-peers.kube-system.svc.cluster.local
+      SIGNUPS_ENABLED: "false"
+      SIGNUP_ALLOWLIST: me@kyoku.dev,me@xiniha.dev
+      EMAIL_PROVIDER: smtp
+      EMAIL_FROM: Rakazo <manura@kyoku.dev>
+      OWNER_EMAIL: me@kyoku.dev
+    installation:
+      kubernetesApiCidr: 192.168.50.195/32
+    smtp:
+      cidr: 34.160.63.108/32
+      port: 465
+    migrations:
+      deployed: ""
+    tailscale:
+      expose: true
+      hostname: rakazo
+    secrets:
+      existingSecret: rakazo-secrets
+    ingress:
+      enabled: true
+      host: rakazo.kyoku.dev
+      className: traefik
+      tlsSecret: rakazo-web-tls

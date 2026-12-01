@@ -1,0 +1,20 @@
+{{- if eq .Values.phase "app" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: rakazo-web
+  labels:
+    rakazo.kyoku.dev/phase: app
+  namespace: rakazo
+  {{- if .Values.tailscale.expose }}
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: {{ .Values.tailscale.hostname | quote }}
+  {{- end }}
+spec:
+  selector:
+    app: rakazo-web
+  ports:
+    - port: 5173
+      targetPort: 5173
+{{- end }}

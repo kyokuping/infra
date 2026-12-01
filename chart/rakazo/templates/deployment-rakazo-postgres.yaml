@@ -1,0 +1,81 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rakazo-postgres
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+  namespace: rakazo
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: rakazo-postgres
+  template:
+    metadata:
+      labels:
+        app: rakazo-postgres
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres@sha256:f1ea2a1a4fb7b68d4836be1fdcb8a6466a89b072158bf9d97663600538c294c5
+          securityContext:
+            appArmorProfile:
+              type: Unconfined
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+          resources:
+            requests:
+              cpu: {{ .Values.postgres.resources.requests.cpu }}
+              memory: {{ .Values.postgres.resources.requests.memory }}
+              ephemeral-storage: {{ index .Values.postgres.resources.requests "ephemeral-storage" }}
+            limits:
+              cpu: {{ .Values.postgres.resources.limits.cpu }}
+              memory: {{ .Values.postgres.resources.limits.memory }}
+              ephemeral-storage: {{ index .Values.postgres.resources.limits "ephemeral-storage" }}
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_USER
+              value: rakazo
+            - name: POSTGRES_DB
+              value: rakazo
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -U
+                - rakazo
+                - -d
+                - rakazo
+            timeoutSeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+      terminationGracePeriodSeconds: 60
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: rakazo-database
+{{- end }}

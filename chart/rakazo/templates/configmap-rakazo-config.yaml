@@ -1,0 +1,14 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: rakazo
+  name: rakazo-config
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  {{- range $k, $v := .Values.config }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}
+  KUBERNETES_SANDBOX_COMPUTER_IMAGE: {{ .Values.images.computer | quote }}
+{{- end }}

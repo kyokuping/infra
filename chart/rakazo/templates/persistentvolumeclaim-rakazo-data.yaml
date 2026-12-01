@@ -1,0 +1,18 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+  name: rakazo-data
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+  namespace: rakazo
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.storage.className }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.data }}
+{{- end }}

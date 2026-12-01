@@ -1,0 +1,11 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: rakazo
+  name: rakazo-migration-state
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  RAKAZO_DEPLOYED_MIGRATIONS: {{ .Values.migrations.deployed | quote }}
+{{- end }}

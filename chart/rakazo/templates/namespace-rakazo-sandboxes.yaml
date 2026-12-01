@@ -1,0 +1,12 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+  name: rakazo-sandboxes
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: v1.35
+{{- end }}

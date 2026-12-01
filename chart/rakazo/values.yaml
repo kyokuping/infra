@@ -1,0 +1,87 @@
+phase: foundation
+
+images:
+  app: ghcr.io/elie222/rakazo/app@sha256:cec37eeb8230131ebf3e8aaf752e09439558d05e3581c6990734e8b4b515adeb
+  computer: ghcr.io/elie222/rakazo/computer@sha256:d3e81bfcaf137f441cca63e7e72f61f83e8d8fdf1093a16aec368083eb916fa0
+  previousComputer: ""
+  waitForDb: docker.io/library/postgres@sha256:f1ea2a1a4fb7b68d4836be1fdcb8a6466a89b072158bf9d97663600538c294c5
+
+config:
+  NODE_ENV: production
+  DATA_DIR: /data
+  CONTENT_ENCRYPTION: "on"
+  SECRET_STORE: encrypted
+  WAKEUP_DRIVER: graphile
+  AGENT_RUNTIME: pi
+  API_HOST: 0.0.0.0
+  API_PORT: "3100"
+  API_PROXY_TARGET: http://rakazo-api:3100
+  RAKAZO_HOST: rakazo.kyoku.dev
+  BETTER_AUTH_URL: https://rakazo.kyoku.dev
+  WEB_ORIGIN: https://rakazo.kyoku.dev
+  API_URL: https://rakazo.kyoku.dev
+  TRUSTED_PROXIES: rakazo-web-peers.rakazo.svc.cluster.local,rakazo-ingress-peers.kube-system.svc.cluster.local,192.0.2.20/32
+  AUTH_PASSWORD_ENABLED: "true"
+  SIGNUPS_ENABLED: "false"
+  SIGNUP_ALLOWLIST: ""
+  OWNER_EMAIL: me@kyoku.dev
+  EMAIL_PROVIDER: none
+  SANDBOX_PROVIDER: kubernetes
+  KUBERNETES_SANDBOX_NAMESPACE: rakazo-sandboxes
+  KUBERNETES_SANDBOX_CPU_LIMIT: "2"
+  KUBERNETES_SANDBOX_MEMORY_LIMIT: 4Gi
+  KUBERNETES_SANDBOX_READY_TIMEOUT_MS: "300000"
+  SANDBOX_MAX_COMPUTERS_PER_USER: "2"
+  COMPUTER_MAX_ACTIVE_UNBILLED_MS: "1800000"
+  DB_POOL_MAX: "10"
+  RAYON_NUM_THREADS: "4"
+
+installation:
+  kubernetesApiCidr: 192.0.2.10/32
+
+smtp:
+  cidr: 192.0.2.30/32
+  port: 465
+
+migrations:
+  deployed: ""
+
+secrets:
+  existingSecret: rakazo-secrets
+
+bootstrap:
+  enabled: false
+
+tailscale:
+  expose: true
+  hostname: rakazo
+
+ingress:
+  enabled: false
+  host: rakazo.kyoku.dev
+  className: traefik
+  tlsSecret: rakazo-web-tls
+
+postgres:
+  storage: 20Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi, ephemeral-storage: 128Mi }
+    limits: { cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi }
+
+storage:
+  data: 30Gi
+  webAssets: 2Gi
+  className: local-path
+
+app:
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 128Mi, ephemeral-storage: 128Mi }
+    limits: { cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi }
+  webMemoryLimit: 768Mi
+  workerGracePeriod: 3000
+
+migrate:
+  resources:
+    requests: { cpu: 100m, memory: 128Mi, ephemeral-storage: 128Mi }
+    limits: { cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi }

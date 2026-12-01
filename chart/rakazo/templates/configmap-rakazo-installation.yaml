@@ -1,0 +1,12 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: rakazo
+  name: rakazo-installation
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  KUBERNETES_API_CIDR: {{ .Values.installation.kubernetesApiCidr | quote }}
+  PREVIOUS_COMPUTER_IMAGE: {{ .Values.images.previousComputer | quote }}
+{{- end }}

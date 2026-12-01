@@ -1,0 +1,78 @@
+{{- if eq .Values.phase "app" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+  name: rakazo-migrate
+  labels:
+    rakazo.kyoku.dev/phase: migrate
+  namespace: rakazo
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: rakazo-migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.images.waitForDb | quote }}
+          command:
+            - sh
+            - -c
+            - until pg_isready -h rakazo-postgres -p 5432 -q; do echo waiting for postgres; sleep 2; done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+            runAsNonRoot: true
+            runAsUser: 65534
+      containers:
+        - name: migrate
+          image: {{ .Values.images.app | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: {{ .Values.migrate.resources.requests.cpu }}
+              memory: {{ .Values.migrate.resources.requests.memory }}
+              ephemeral-storage: {{ index .Values.migrate.resources.requests "ephemeral-storage" }}
+            limits:
+              cpu: {{ .Values.migrate.resources.limits.cpu }}
+              memory: {{ .Values.migrate.resources.limits.memory }}
+              ephemeral-storage: {{ index .Values.migrate.resources.limits "ephemeral-storage" }}
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: DATABASE_URL
+            - name: DATABASE_MIGRATION_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: DATABASE_MIGRATION_URL
+            - name: RAKAZO_DEPLOYED_MIGRATIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: rakazo-migration-state
+                  key: RAKAZO_DEPLOYED_MIGRATIONS
+          command:
+            - node
+            - dist/cli/migrate-database.js
+          workingDir: /app/apps/api
+{{- end }}
