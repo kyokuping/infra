@@ -1,0 +1,9 @@
+apiVersion: v2
+name: rakazo
+description: Rakazo self-hosted (api, worker, web, postgres, kubernetes sandbox computers)
+type: application
+version: 0.1.0
+appVersion: "sha256:cec37eeb8230131ebf3e8aaf752e09439558d05e3581c6990734e8b4b515adeb"
+annotations:
+  releaseName: rakazo
+  namespace: rakazo

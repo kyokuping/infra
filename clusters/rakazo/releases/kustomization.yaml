@@ -3,5 +3,13 @@ kind: Kustomization
 
 resources:
   - secrets-operator.yaml
+  - sealed-secrets-sync.yaml
+  - cert-manager.yaml
+  - namespace-cert-manager.yaml
+  - cloudflare-api-token-sealed.yaml
+  - cert-manager-issuer-sync.yaml
   - namespace-tailscale.yaml
+  - rakazo-values.yaml
+  - rakazo-foundation.yaml
+  - rakazo.yaml
   - tailscale-operator.yaml

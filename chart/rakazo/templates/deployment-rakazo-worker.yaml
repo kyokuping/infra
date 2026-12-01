@@ -1,0 +1,105 @@
+{{- if eq .Values.phase "app" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rakazo-worker
+  labels:
+    rakazo.kyoku.dev/phase: app
+  namespace: rakazo
+spec:
+  replicas: {{ .Values.app.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: rakazo-worker
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ dict "config" .Values.config "computer" .Values.images.computer | toJson | sha256sum }}
+      labels:
+        app: rakazo-worker
+    spec:
+      automountServiceAccountToken: true
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.images.waitForDb | quote }}
+          command:
+            - sh
+            - -c
+            - until pg_isready -h rakazo-postgres -p 5432 -q; do echo waiting for postgres; sleep 2; done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+            runAsNonRoot: true
+            runAsUser: 65534
+      containers:
+        - name: worker
+          image: {{ .Values.images.app | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: {{ .Values.app.resources.requests.cpu }}
+              memory: {{ .Values.app.resources.requests.memory }}
+              ephemeral-storage: {{ index .Values.app.resources.requests "ephemeral-storage" }}
+            limits:
+              cpu: {{ .Values.app.resources.limits.cpu }}
+              memory: {{ .Values.app.resources.limits.memory }}
+              ephemeral-storage: {{ index .Values.app.resources.limits "ephemeral-storage" }}
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: DATABASE_URL
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: ENCRYPTION_KEY
+            - name: SMTP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: SMTP_URL
+                  optional: true
+          envFrom:
+            - configMapRef:
+                name: rakazo-config
+          command:
+            - node
+            - --enable-source-maps
+            - dist/index.js
+          workingDir: /app/apps/worker
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            exec:
+              command:
+                - node
+                - dist/health-check.js
+            periodSeconds: 15
+            timeoutSeconds: 5
+      terminationGracePeriodSeconds: {{ .Values.app.workerGracePeriod }}
+      serviceAccountName: rakazo-controller
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: rakazo-data
+{{- end }}

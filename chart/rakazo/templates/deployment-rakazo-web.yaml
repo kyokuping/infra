@@ -1,0 +1,80 @@
+{{- if eq .Values.phase "app" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rakazo-web
+  labels:
+    rakazo.kyoku.dev/phase: app
+  namespace: rakazo
+spec:
+  replicas: {{ .Values.app.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: rakazo-web
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ dict "config" .Values.config "computer" .Values.images.computer | toJson | sha256sum }}
+      labels:
+        app: rakazo-web
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: web
+          image: {{ .Values.images.app | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: {{ .Values.app.resources.requests.cpu }}
+              memory: {{ .Values.app.resources.requests.memory }}
+              ephemeral-storage: {{ index .Values.app.resources.requests "ephemeral-storage" }}
+            limits:
+              cpu: {{ .Values.app.resources.limits.cpu }}
+              memory: {{ .Values.app.webMemoryLimit }}
+              ephemeral-storage: {{ index .Values.app.resources.limits "ephemeral-storage" }}
+          env:
+            - name: SCREEN_PROXY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: SCREEN_PROXY_SECRET
+          envFrom:
+            - configMapRef:
+                name: rakazo-config
+          command:
+            - node_modules/.bin/vite
+            - preview
+            - --host
+            - 0.0.0.0
+            - --port
+            - "5173"
+          workingDir: /app/apps/web
+          volumeMounts:
+            - name: web-assets
+              mountPath: /app/apps/web/asset-archive
+          ports:
+            - containerPort: 5173
+          readinessProbe:
+            tcpSocket:
+              port: 5173
+            periodSeconds: 5
+      volumes:
+        - name: web-assets
+          persistentVolumeClaim:
+            claimName: rakazo-web-assets
+      terminationGracePeriodSeconds: 60
+{{- end }}

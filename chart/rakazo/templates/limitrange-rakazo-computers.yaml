@@ -1,0 +1,20 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: rakazo-computers
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+  namespace: rakazo-sandboxes
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: "2"
+        memory: 4Gi
+        ephemeral-storage: 8Gi
+      defaultRequest:
+        cpu: "2"
+        memory: 4Gi
+        ephemeral-storage: 2Gi
+{{- end }}

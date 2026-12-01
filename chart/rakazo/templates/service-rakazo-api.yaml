@@ -1,0 +1,15 @@
+{{- if eq .Values.phase "app" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: rakazo-api
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+  namespace: rakazo
+spec:
+  selector:
+    app: rakazo-api
+  ports:
+    - port: 3100
+      targetPort: 3100
+{{- end }}

@@ -1,0 +1,17 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rakazo-computers
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+  namespace: rakazo-sandboxes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: rakazo-computers
+subjects:
+  - kind: ServiceAccount
+    name: rakazo-controller
+    namespace: rakazo
+{{- end }}

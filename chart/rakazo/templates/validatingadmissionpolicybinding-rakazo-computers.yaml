@@ -1,0 +1,12 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: rakazo-computers
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+spec:
+  policyName: rakazo-computers
+  validationActions:
+    - Deny
+{{- end }}

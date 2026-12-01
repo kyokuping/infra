@@ -1,0 +1,16 @@
+{{- if eq .Values.phase "app" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: rakazo-web-peers
+  namespace: rakazo
+  labels:
+    rakazo.kyoku.dev/phase: app
+spec:
+  clusterIP: None
+  selector:
+    app: rakazo-web
+  ports:
+    - port: 5173
+      targetPort: 5173
+{{- end }}

@@ -1,0 +1,39 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: rakazo-foundation
+  namespace: flux-system
+spec:
+  interval: 30m
+  releaseName: rakazo-foundation
+  targetNamespace: rakazo
+  storageNamespace: flux-system
+  install:
+    crds: CreateReplace
+    timeout: 20m
+    # data/web-assets PVCs stay Pending (WaitForFirstConsumer) until app pods
+    # start, so waiting here would deadlock the two releases.
+    disableWait: true
+    remediation:
+      retries: 0
+  upgrade:
+    crds: CreateReplace
+    timeout: 20m
+    disableWait: true
+    remediation:
+      retries: 0
+      remediateLastFailure: false
+  chart:
+    spec:
+      chart: ./chart/rakazo
+      reconcileStrategy: Revision
+      interval: 5m
+      sourceRef:
+        kind: GitRepository
+        name: infra
+        namespace: flux-system
+  valuesFrom:
+    - kind: ConfigMap
+      name: rakazo-values
+  values:
+    phase: foundation

@@ -1,0 +1,25 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rakazo-computers
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+  namespace: rakazo-sandboxes
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+    verbs:
+      - create
+      - get
+      - delete
+  - apiGroups:
+      - ""
+    resources:
+      - pods/exec
+    verbs:
+      - create
+      - get
+{{- end }}

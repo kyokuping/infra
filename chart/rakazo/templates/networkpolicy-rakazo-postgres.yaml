@@ -1,0 +1,33 @@
+{{- if eq .Values.phase "foundation" }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rakazo-postgres
+  labels:
+    rakazo.kyoku.dev/phase: foundation
+  namespace: rakazo
+spec:
+  podSelector:
+    matchLabels:
+      app: rakazo-postgres
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: rakazo-api
+        - podSelector:
+            matchLabels:
+              app: rakazo-worker
+        - podSelector:
+            matchLabels:
+              app: rakazo-migrate
+        - podSelector:
+            matchLabels:
+              app: rakazo-bootstrap
+      ports:
+        - port: 5432
+  egress: []
+{{- end }}

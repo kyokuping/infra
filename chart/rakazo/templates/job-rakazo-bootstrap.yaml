@@ -1,0 +1,88 @@
+{{- if eq .Values.phase "app" }}
+{{- if .Values.bootstrap.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    helm.sh/hook: post-install
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+  name: rakazo-bootstrap
+  labels:
+    rakazo.kyoku.dev/phase: bootstrap
+  namespace: rakazo
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: rakazo-bootstrap
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.images.waitForDb | quote }}
+          command:
+            - sh
+            - -c
+            - until pg_isready -h rakazo-postgres -p 5432 -q; do echo waiting for postgres; sleep 2; done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+            runAsNonRoot: true
+            runAsUser: 65534
+      containers:
+        - name: bootstrap
+          image: {{ .Values.images.app | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+              ephemeral-storage: 128Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+              ephemeral-storage: 2Gi
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: DATABASE_URL
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: ENCRYPTION_KEY
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: BETTER_AUTH_SECRET
+            - name: OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | default "rakazo-secrets" | quote }}
+                  key: OWNER_PASSWORD
+          envFrom:
+            - configMapRef:
+                name: rakazo-config
+          command:
+            - node
+            - dist/cli/bootstrap-owner.js
+          workingDir: /app/apps/api
+{{- end }}
+{{- end }}
