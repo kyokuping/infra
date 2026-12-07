@@ -7,6 +7,8 @@ resource "tailscale_acl" "as_json" {
       "tag:zpyo-deploy" : [],
       "tag:zpyo-host" : [],
       "tag:workstation" : ["group:admin"],
+      "tag:agent-host" : [],
+      "tag:agent-device" : [],
     }
     hosts : {
       "dongodb-mac-mini" : "100.117.17.121",
@@ -71,7 +73,12 @@ resource "tailscale_acl" "as_json" {
             }
           }]
         }
-      }
+      },
+      {
+        src : ["tag:agent-host"]
+        dst : ["tag:agent-device"]
+        ip : ["tcp:32768-60999"]
+      },
     ]
     tests : [
       {
@@ -99,6 +106,22 @@ resource "tailscale_acl" "as_json" {
         src : "tag:k8s"
         proto : "tcp"
         accept : ["dongodb-mac-mini:18000"]
+      },
+      {
+        src : "tag:agent-host"
+        proto : "tcp"
+        accept : ["tag:agent-device:32768", "tag:agent-device:60999"]
+        deny : ["tag:agent-device:22", "tag:agent-device:32767", "tag:agent-device:61000"]
+      },
+      {
+        src : "tag:agent-host"
+        proto : "udp"
+        deny : ["tag:agent-device:32768"]
+      },
+      {
+        src : "tag:agent-device"
+        proto : "tcp"
+        deny : ["tag:agent-host:32768"]
       }
     ]
     sshTests : [
