@@ -28,7 +28,7 @@ flux-instance:
       name: infra
       url: https://github.com/kyokuping/infra.git
       ref: refs/heads/main
-      path: ./flux
+      path: ./clusters/home/apps
       interval: 5m
       pullSecret: flux-git-auth
 
