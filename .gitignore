@@ -10,3 +10,6 @@ Chart.lock
 .DS_Store
 
 secret.yaml
+
+# Terraform provider binaries and their licenses are downloaded by `terraform init`.
+**/terraform-provider-*
