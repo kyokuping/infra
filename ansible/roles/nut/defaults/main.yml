@@ -1,0 +1,22 @@
+---
+nut_prefix: /opt/homebrew/opt/nut
+nut_etc: /opt/homebrew/etc/nut
+nut_state_dir: /opt/homebrew/var/state/ups
+nut_ups_name: es550
+nut_ups_desc: APC Back-UPS ES 550 (macOS IOKit)
+nut_upsmon_password: "{{ lookup('password', playbook_dir ~ '/.secrets/nut_upsmon length=32 chars=ascii_letters,digits') }}"
+
+nut_services:
+  - label: com.local.nut-driver
+    args:
+      - "{{ nut_prefix }}/bin/macosx-ups"
+      - "-a"
+      - "{{ nut_ups_name }}"
+  - label: com.local.nut-upsd
+    args:
+      - "{{ nut_prefix }}/sbin/upsd"
+      - "-F"
+  - label: com.local.nut-upsmon
+    args:
+      - "{{ nut_prefix }}/sbin/upsmon"
+      - "-F"

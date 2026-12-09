@@ -1,0 +1,49 @@
+---
+- name: Install nut
+  ansible.builtin.command: /opt/homebrew/bin/brew install nut
+  args:
+    creates: "{{ nut_prefix }}/sbin/upsd"
+
+- name: Ensure nut state directory exists
+  ansible.builtin.file:
+    path: "{{ nut_state_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Render nut config files
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ nut_etc }}/{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: nut.conf.j2, dest: nut.conf, mode: "0600" }
+    - { src: ups.conf.j2, dest: ups.conf, mode: "0644" }
+    - { src: upsd.conf.j2, dest: upsd.conf, mode: "0644" }
+    - { src: upsd.users.j2, dest: upsd.users, mode: "0600" }
+    - { src: upsmon.conf.j2, dest: upsmon.conf, mode: "0600" }
+  notify: Reload nut agents
+
+- name: Render nut LaunchAgents
+  ansible.builtin.template:
+    src: launchagent.plist.j2
+    dest: "{{ home_dir }}/Library/LaunchAgents/{{ item.label }}.plist"
+    mode: "0644"
+  loop: "{{ nut_services }}"
+  notify: Reload nut agents
+
+- name: Retire Homebrew-managed nut LaunchAgent (replaced by com.local.nut-*)
+  ansible.builtin.shell: |
+    launchctl bootout gui/$(id -u)/homebrew.mxcl.nut 2>/dev/null || true
+    rm -f {{ home_dir }}/Library/LaunchAgents/homebrew.mxcl.nut.plist
+  args:
+    executable: /bin/zsh
+  changed_when: false
+
+- name: Ensure nut LaunchAgents are loaded
+  ansible.builtin.shell: |
+    launchctl print gui/$(id -u)/{{ item.label }} >/dev/null 2>&1 || \
+      launchctl bootstrap gui/$(id -u) {{ home_dir }}/Library/LaunchAgents/{{ item.label }}.plist
+  args:
+    executable: /bin/zsh
+  loop: "{{ nut_services }}"
+  changed_when: false

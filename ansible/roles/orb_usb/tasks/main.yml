@@ -1,0 +1,21 @@
+---
+- name: Install orb-usb-recover script
+  ansible.builtin.copy:
+    src: orb-usb-recover.sh
+    dest: "{{ home_dir }}/bin/orb-usb-recover.sh"
+    mode: "0755"
+
+- name: Install orb-usb-recover LaunchAgent
+  ansible.builtin.copy:
+    src: com.local.orb-usb-recover.plist
+    dest: "{{ home_dir }}/Library/LaunchAgents/com.local.orb-usb-recover.plist"
+    mode: "0644"
+  notify: Reload orb-usb-recover agent
+
+- name: Ensure orb-usb-recover LaunchAgent is loaded
+  ansible.builtin.shell: |
+    launchctl print gui/$(id -u)/com.local.orb-usb-recover >/dev/null 2>&1 || \
+      launchctl bootstrap gui/$(id -u) {{ home_dir }}/Library/LaunchAgents/com.local.orb-usb-recover.plist
+  args:
+    executable: /bin/zsh
+  changed_when: false

@@ -1,0 +1,7 @@
+---
+- name: Reload orb-usb-recover agent
+  ansible.builtin.shell: |
+    launchctl bootout gui/$(id -u)/com.local.orb-usb-recover 2>/dev/null || true
+    launchctl bootstrap gui/$(id -u) {{ home_dir }}/Library/LaunchAgents/com.local.orb-usb-recover.plist
+  args:
+    executable: /bin/zsh

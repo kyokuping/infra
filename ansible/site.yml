@@ -1,0 +1,7 @@
+---
+- name: Mac mini - UPS (nut) and OrbStack USB recovery
+  hosts: macmini
+  gather_facts: false
+  roles:
+    - nut
+    - orb_usb
