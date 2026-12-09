@@ -76,7 +76,7 @@ clickstack:
               memory: 3Gi
             limits:
               cpu: 2
-              memory: 3Gi
+              memory: 5Gi
           volumeMounts:
             - name: udf
               mountPath: /opt/clickhouse-udf
