@@ -1,0 +1,52 @@
+---
+- name: Create private notification directory
+  ansible.builtin.file:
+    path: "{{ home_dir }}/.local/share/nut-notify"
+    state: directory
+    mode: "0700"
+
+- name: Install notification script
+  ansible.builtin.copy:
+    src: ups-notify.py
+    dest: "{{ home_dir }}/.local/share/nut-notify/ups-notify.py"
+    mode: "0700"
+
+- name: Install Discord webhook secret
+  ansible.builtin.copy:
+    src: "{{ nut_webhook_file }}"
+    dest: "{{ home_dir }}/.local/share/nut-notify/webhook"
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Install notification LaunchDaemon
+  become: true
+  ansible.builtin.template:
+    src: notify.plist.j2
+    dest: /Library/LaunchDaemons/com.local.nut-notify.plist
+    owner: root
+    group: wheel
+    mode: "0644"
+    validate: /usr/bin/plutil -lint %s
+  register: nut_notify_plist
+
+- name: Load notification daemon
+  become: true
+  ansible.builtin.shell: |
+    set -e
+    label=system/com.local.nut-notify
+    if launchctl print "$label" >/dev/null 2>&1; then
+      if [ "{{ nut_notify_plist.changed | ternary('yes', 'no') }}" = yes ]; then
+        launchctl bootout "$label"
+        for i in $(seq 1 15); do
+          if ! launchctl print "$label" >/dev/null 2>&1; then break; fi
+          sleep 1
+        done
+      else
+        exit 0
+      fi
+    fi
+    launchctl bootstrap system /Library/LaunchDaemons/com.local.nut-notify.plist
+    echo loaded
+  register: nut_notify_loaded
+  changed_when: "'loaded' in nut_notify_loaded.stdout"

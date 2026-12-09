@@ -48,6 +48,24 @@ opentelemetry-collector:
                 - targets:
                     - ${env:MY_POD_IP}:8888
 
+            # One collector scrapes this external host to avoid duplicate samples.
+            - job_name: nut-mac-mini
+              scrape_interval: 30s
+              metrics_path: /ups_metrics
+              params:
+                ups: [es550]
+              static_configs:
+                - targets: [nut-exporter.otel-agent.svc.cluster.local:9199]
+                  labels:
+                    host: dongodb-mac-mini
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __tmp_collector_node
+                  replacement: '${env:K8S_NODE_NAME}'
+                - source_labels: [__tmp_collector_node]
+                  regex: orangepi5-2
+                  action: keep
+
             - job_name: kubernetes-pods
               scrape_interval: 30s
               kubernetes_sd_configs:

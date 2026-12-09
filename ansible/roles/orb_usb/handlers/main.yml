@@ -1,7 +1,13 @@
 ---
-- name: Reload orb-usb-recover agent
+- name: Restart orb-usb-recover daemon
+  become: true
   ansible.builtin.shell: |
-    launchctl bootout gui/$(id -u)/com.local.orb-usb-recover 2>/dev/null || true
-    launchctl bootstrap gui/$(id -u) {{ home_dir }}/Library/LaunchAgents/com.local.orb-usb-recover.plist
-  args:
-    executable: /bin/zsh
+    set -e
+    if launchctl print system/com.local.orb-usb-recover >/dev/null 2>&1; then
+      launchctl bootout system/com.local.orb-usb-recover
+      for i in $(seq 1 15); do
+        if ! launchctl print system/com.local.orb-usb-recover >/dev/null 2>&1; then exit 0; fi
+        sleep 1
+      done
+      exit 1
+    fi

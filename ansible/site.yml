@@ -2,6 +2,12 @@
 - name: Mac mini - UPS (nut) and OrbStack USB recovery
   hosts: macmini
   gather_facts: false
+  pre_tasks:
+    - name: Verify administrator access before modifying services
+      become: true
+      ansible.builtin.command: /usr/bin/true
+      changed_when: false
+      check_mode: false
   roles:
     - nut
     - orb_usb

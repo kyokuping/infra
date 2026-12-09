@@ -1,21 +1,61 @@
 ---
+- name: Ensure script and log directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ home_dir }}/bin"
+    - "{{ home_dir }}/Library/Logs"
+
+- name: Verify OrbStack CLI is installed
+  ansible.builtin.command: /usr/local/bin/orb usb list
+  changed_when: false
+  when: not ansible_check_mode
+
 - name: Install orb-usb-recover script
   ansible.builtin.copy:
     src: orb-usb-recover.sh
     dest: "{{ home_dir }}/bin/orb-usb-recover.sh"
-    mode: "0755"
+    mode: "0700"
 
-- name: Install orb-usb-recover LaunchAgent
-  ansible.builtin.copy:
-    src: com.local.orb-usb-recover.plist
-    dest: "{{ home_dir }}/Library/LaunchAgents/com.local.orb-usb-recover.plist"
+- name: Install orb-usb-recover LaunchDaemon
+  become: true
+  ansible.builtin.template:
+    src: com.local.orb-usb-recover.plist.j2
+    dest: /Library/LaunchDaemons/com.local.orb-usb-recover.plist
+    owner: root
+    group: wheel
     mode: "0644"
-  notify: Reload orb-usb-recover agent
+    validate: /usr/bin/plutil -lint %s
+  notify: Restart orb-usb-recover daemon
 
-- name: Ensure orb-usb-recover LaunchAgent is loaded
+- name: Retire legacy USB recovery agent
   ansible.builtin.shell: |
-    launchctl print gui/$(id -u)/com.local.orb-usb-recover >/dev/null 2>&1 || \
-      launchctl bootstrap gui/$(id -u) {{ home_dir }}/Library/LaunchAgents/com.local.orb-usb-recover.plist
-  args:
-    executable: /bin/zsh
-  changed_when: false
+    set -e
+    domain=gui/$(id -u)
+    if launchctl print "$domain/com.local.orb-usb-recover" >/dev/null 2>&1; then
+      launchctl bootout "$domain/com.local.orb-usb-recover"
+      echo removed
+    fi
+  register: orb_legacy
+  changed_when: "'removed' in orb_legacy.stdout"
+
+- name: Remove legacy USB recovery plist
+  ansible.builtin.file:
+    path: "{{ home_dir }}/Library/LaunchAgents/com.local.orb-usb-recover.plist"
+    state: absent
+
+- name: Apply changed daemon definition
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure USB recovery daemon is loaded
+  become: true
+  ansible.builtin.shell: |
+    set -e
+    if ! launchctl print system/com.local.orb-usb-recover >/dev/null 2>&1; then
+      launchctl bootstrap system /Library/LaunchDaemons/com.local.orb-usb-recover.plist
+      echo loaded
+    fi
+  register: orb_loaded
+  changed_when: "'loaded' in orb_loaded.stdout"

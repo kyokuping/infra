@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>com.local.nut-notify</string>
+<key>UserName</key><string>{{ ansible_user }}</string>
+<key>ProgramArguments</key><array>
+<string>/usr/bin/python3</string>
+<string>{{ home_dir }}/.local/share/nut-notify/ups-notify.py</string>
+<string>{{ home_dir }}/.local/share/nut-notify/webhook</string>
+<string>{{ home_dir }}/.local/share/nut-notify/state.json</string>
+<string>{{ nut_prefix }}/bin/upsc</string>
+<string>{{ nut_ups_name }}@localhost</string>
+<string>{{ nut_alert_percent }}</string>
+</array>
+<key>RunAtLoad</key><true/>
+<key>StartInterval</key><integer>60</integer>
+<key>StandardErrorPath</key><string>{{ home_dir }}/Library/Logs/com.local.nut-notify.log</string>
+</dict></plist>

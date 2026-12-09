@@ -1,10 +1,14 @@
 ---
-- name: Reload nut agents
+- name: Restart nut daemons
+  become: true
   ansible.builtin.shell: |
-    U=$(id -u)
-    launchctl bootout gui/$U/{{ item.label }} 2>/dev/null || true
-    for i in $(seq 1 15); do launchctl print gui/$U/{{ item.label }} >/dev/null 2>&1 || break; sleep 1; done
-    launchctl bootstrap gui/$U {{ home_dir }}/Library/LaunchAgents/{{ item.label }}.plist
-  args:
-    executable: /bin/zsh
-  loop: "{{ nut_services }}"
+    set -e
+    if launchctl print system/{{ item.label }} >/dev/null 2>&1; then
+      launchctl bootout system/{{ item.label }}
+      for i in $(seq 1 15); do
+        if ! launchctl print system/{{ item.label }} >/dev/null 2>&1; then exit 0; fi
+        sleep 1
+      done
+      exit 1
+    fi
+  loop: "{{ nut_services | reverse | list }}"

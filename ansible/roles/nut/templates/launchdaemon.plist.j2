@@ -7,11 +7,13 @@
 <string>{{ arg }}</string>
 {% endfor %}
 </array>
+<key>UserName</key><string>{{ ansible_user }}</string>
 <key>EnvironmentVariables</key><dict>
+<key>HOME</key><string>{{ home_dir }}</string>
 <key>NUT_QUIET_INIT_UPSNOTIFY</key><string>true</string>
 </dict>
 <key>RunAtLoad</key><true/>
-<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+<key>KeepAlive</key><true/>
 <key>StandardOutPath</key><string>{{ home_dir }}/Library/Logs/{{ item.label }}.log</string>
 <key>StandardErrorPath</key><string>{{ home_dir }}/Library/Logs/{{ item.label }}.log</string>
 </dict></plist>

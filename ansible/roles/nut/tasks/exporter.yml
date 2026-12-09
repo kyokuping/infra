@@ -1,0 +1,68 @@
+---
+- name: Create exporter directory
+  ansible.builtin.file:
+    path: "{{ home_dir }}/.local/share/nut-exporter"
+    state: directory
+    mode: "0755"
+
+- name: Install pinned ARM64 NUT exporter
+  ansible.builtin.get_url:
+    url: https://github.com/DRuggeri/nut_exporter/releases/download/v3.3.0/nut_exporter-v3.3.0-darwin-arm64
+    checksum: sha256:0353ace7d4f79841abe0a5653491952759d7b000fa185e6a3464c6c1657f2429
+    dest: "{{ home_dir }}/.local/share/nut-exporter/nut_exporter"
+    mode: "0755"
+  register: nut_exporter_binary
+
+- name: Install exporter LaunchDaemon
+  become: true
+  ansible.builtin.template:
+    src: launchdaemon.plist.j2
+    dest: /Library/LaunchDaemons/com.local.nut-exporter.plist
+    owner: root
+    group: wheel
+    mode: "0644"
+    validate: /usr/bin/plutil -lint %s
+  vars:
+    item:
+      label: com.local.nut-exporter
+      args:
+        - "{{ home_dir }}/.local/share/nut-exporter/nut_exporter"
+        - "--web.listen-address={{ ansible_host }}:9199"
+        - "--nut.server=127.0.0.1"
+        - "--nut.vars_enable=battery.charge,battery.runtime,battery.voltage,input.voltage,ups.load,ups.status"
+  register: nut_exporter_plist
+
+- name: Load exporter daemon
+  become: true
+  ansible.builtin.shell: |
+    set -e
+    label=system/com.local.nut-exporter
+    if launchctl print "$label" >/dev/null 2>&1; then
+      if [ "{{ nut_exporter_plist.changed | ternary('yes', 'no') }}" = yes ]; then
+        launchctl bootout "$label"
+        for i in $(seq 1 15); do
+          if ! launchctl print "$label" >/dev/null 2>&1; then break; fi
+          sleep 1
+        done
+      elif [ "{{ nut_exporter_binary.changed | ternary('yes', 'no') }}" = yes ]; then
+        launchctl kickstart -k "$label"
+        echo loaded
+        exit 0
+      else
+        exit 0
+      fi
+    fi
+    launchctl bootstrap system /Library/LaunchDaemons/com.local.nut-exporter.plist
+    echo loaded
+  register: nut_exporter_loaded
+  changed_when: "'loaded' in nut_exporter_loaded.stdout"
+
+- name: Verify exporter returns UPS battery metrics
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:9199/ups_metrics?ups={{ nut_ups_name }}"
+    return_content: true
+  register: nut_exporter_metrics
+  until: nut_exporter_metrics.status | default(0) == 200 and 'network_ups_tools_battery_charge' in nut_exporter_metrics.content | default('')
+  retries: 15
+  delay: 2
+  when: not ansible_check_mode

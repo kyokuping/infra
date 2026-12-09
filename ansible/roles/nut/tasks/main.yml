@@ -21,29 +21,84 @@
     - { src: upsd.conf.j2, dest: upsd.conf, mode: "0644" }
     - { src: upsd.users.j2, dest: upsd.users, mode: "0600" }
     - { src: upsmon.conf.j2, dest: upsmon.conf, mode: "0600" }
-  notify: Reload nut agents
+  no_log: true
+  diff: false
+  notify: Restart nut daemons
 
-- name: Render nut LaunchAgents
+- name: Install system LaunchDaemons
+  become: true
   ansible.builtin.template:
-    src: launchagent.plist.j2
-    dest: "{{ home_dir }}/Library/LaunchAgents/{{ item.label }}.plist"
+    src: launchdaemon.plist.j2
+    dest: "/Library/LaunchDaemons/{{ item.label }}.plist"
+    owner: root
+    group: wheel
     mode: "0644"
+    validate: /usr/bin/plutil -lint %s
   loop: "{{ nut_services }}"
-  notify: Reload nut agents
+  notify: Restart nut daemons
 
-- name: Retire Homebrew-managed nut LaunchAgent (replaced by com.local.nut-*)
+- name: Retire legacy user agents
   ansible.builtin.shell: |
-    launchctl bootout gui/$(id -u)/homebrew.mxcl.nut 2>/dev/null || true
-    rm -f {{ home_dir }}/Library/LaunchAgents/homebrew.mxcl.nut.plist
-  args:
-    executable: /bin/zsh
-  changed_when: false
+    set -e
+    domain=gui/$(id -u)
+    if launchctl print "$domain/{{ item }}" >/dev/null 2>&1; then
+      launchctl bootout "$domain/{{ item }}"
+      echo removed
+    fi
+  loop: "{{ ['homebrew.mxcl.nut'] + (nut_services | map(attribute='label') | list | reverse | list) }}"
+  register: nut_legacy
+  changed_when: "'removed' in nut_legacy.stdout"
 
-- name: Ensure nut LaunchAgents are loaded
+- name: Remove legacy user plists
+  ansible.builtin.file:
+    path: "{{ home_dir }}/Library/LaunchAgents/{{ item }}.plist"
+    state: absent
+  loop: "{{ ['homebrew.mxcl.nut'] + (nut_services | map(attribute='label') | list) }}"
+
+- name: Apply changed daemon definitions before ensuring startup
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure nut daemons are loaded
+  become: true
   ansible.builtin.shell: |
-    launchctl print gui/$(id -u)/{{ item.label }} >/dev/null 2>&1 || \
-      launchctl bootstrap gui/$(id -u) {{ home_dir }}/Library/LaunchAgents/{{ item.label }}.plist
-  args:
-    executable: /bin/zsh
+    set -e
+    if ! launchctl print system/{{ item.label }} >/dev/null 2>&1; then
+      launchctl bootstrap system /Library/LaunchDaemons/{{ item.label }}.plist
+      echo loaded
+    fi
   loop: "{{ nut_services }}"
+  register: nut_loaded
+  changed_when: "'loaded' in nut_loaded.stdout"
+
+- name: Verify UPS data is available
+  ansible.builtin.command: "{{ nut_prefix }}/bin/upsc {{ nut_ups_name }}@localhost ups.status"
+  register: nut_status
   changed_when: false
+  until: nut_status.rc == 0 and nut_status.stdout | trim | length > 0
+  retries: 15
+  delay: 2
+  when: not ansible_check_mode
+
+- name: Read native UPS shutdown policy
+  ansible.builtin.command: /usr/bin/pmset -g ups
+  register: nut_power_policy
+  changed_when: false
+  check_mode: false
+
+- name: Enable native emergency shutdown at low UPS battery
+  become: true
+  ansible.builtin.command: "/usr/bin/pmset -u haltlevel {{ nut_shutdown_percent }}"
+  when: nut_power_policy.stdout is not search('haltlevel\\s+on\\s+' ~ nut_shutdown_percent ~ '\\b')
+
+- name: Configure NUT Prometheus exporter
+  ansible.builtin.include_tasks: exporter.yml
+
+- name: Check whether a Discord webhook is configured on the controller
+  ansible.builtin.stat:
+    path: "{{ nut_webhook_file }}"
+  delegate_to: localhost
+  register: nut_webhook
+
+- name: Configure UPS notifications
+  ansible.builtin.include_tasks: notify.yml
+  when: nut_webhook.stat.exists

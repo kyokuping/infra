@@ -55,7 +55,7 @@ resource "tailscale_acl" "as_json" {
       {
         src : ["tag:k8s"]
         dst : ["dongodb-mac-mini"]
-        ip : ["tcp:18000"]
+        ip : ["tcp:18000", "tcp:9199"]
       },
       {
         src : ["tag:zpyo-deploy"]
@@ -105,7 +105,7 @@ resource "tailscale_acl" "as_json" {
       {
         src : "tag:k8s"
         proto : "tcp"
-        accept : ["dongodb-mac-mini:18000"]
+        accept : ["dongodb-mac-mini:18000", "dongodb-mac-mini:9199"]
       },
       {
         src : "tag:agent-host"

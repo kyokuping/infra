@@ -1,2 +1,4 @@
+# Emergency shutdown is handled by macOS pmset, not by NUT.
+SHUTDOWNCMD "/usr/bin/true"
 MONITOR {{ nut_ups_name }}@localhost 1 upsmon {{ nut_upsmon_password }} primary
 MINSUPPLIES 1
