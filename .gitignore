@@ -2,10 +2,9 @@
 *.tfstate
 *.tfstate.*
 **/*.tfvars
-.terraform.lock.hcl
 
+# Vendored Helm dependency tarballs (Chart.lock stays committed).
 charts/
-Chart.lock
 
 .DS_Store
 

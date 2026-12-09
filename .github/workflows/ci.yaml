@@ -1,0 +1,212 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      kustomize: ${{ steps.select.outputs.kustomize }}
+      helm: ${{ steps.select.outputs.helm }}
+      terraform: ${{ steps.select.outputs.terraform }}
+      ansible: ${{ steps.select.outputs.ansible }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed paths
+        if: github.event_name != 'workflow_dispatch'
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            kustomize:
+              - 'clusters/**/*.yaml'
+              - 'clusters/**/*.yml'
+              - 'hack/check-kustomizations.sh'
+              - '.github/workflows/ci.yaml'
+            helm:
+              - 'chart/**'
+              - '.github/workflows/ci.yaml'
+            terraform:
+              - '**/*.tf'
+              - '**/.terraform.lock.hcl'
+              - '**/.tflint.hcl'
+              - '.github/workflows/ci.yaml'
+            ansible:
+              - 'ansible/**'
+              - '.github/workflows/ci.yaml'
+
+      # A manual run means "check everything", so the dispatch case is folded in
+      # here once instead of repeating it in every job's if:.
+      - name: Resolve jobs to run
+        id: select
+        env:
+          KUSTOMIZE: ${{ steps.filter.outputs.kustomize }}
+          HELM: ${{ steps.filter.outputs.helm }}
+          TERRAFORM: ${{ steps.filter.outputs.terraform }}
+          ANSIBLE: ${{ steps.filter.outputs.ansible }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            KUSTOMIZE=true HELM=true TERRAFORM=true ANSIBLE=true
+          fi
+          {
+            echo "kustomize=$KUSTOMIZE"
+            echo "helm=$HELM"
+            echo "terraform=$TERRAFORM"
+            echo "ansible=$ANSIBLE"
+          } >> "$GITHUB_OUTPUT"
+
+  kustomize:
+    needs: changes
+    if: needs.changes.outputs.kustomize == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Kustomize
+        uses: syntaqx/setup-kustomize@v2
+        with:
+          kustomize-version: "5.8.3"
+
+      - name: Check and build kustomizations
+        run: |
+          set -euo pipefail
+          mapfile -t dirs < <(find clusters -name kustomization.yaml -exec dirname {} \; | sort)
+          bash hack/check-kustomizations.sh "${dirs[@]}"
+          for k in "${dirs[@]}"; do
+            echo "Building $k"
+            kustomize build "$k" > /dev/null
+          done
+
+  helm:
+    needs: changes
+    if: needs.changes.outputs.helm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+
+      - name: Cache Helm dependencies
+        id: helm-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/helm
+            chart/**/charts
+          key: helm-${{ runner.os }}-${{ hashFiles('chart/**/Chart.yaml', 'chart/**/Chart.lock') }}
+
+      - name: Fetch Helm dependencies
+        if: steps.helm-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          find chart -name Chart.yaml -not -path "*/charts/*" -print0 \
+            | xargs -0 yq -r '.dependencies[]?.repository // ""' \
+            | { grep -E '^https?://' || true; } \
+            | sort -u \
+            | while read -r repo; do
+                name=$(echo "$repo" | sed -E 's|https?://||; s|[^a-zA-Z0-9]+|-|g; s|^-||; s|-$||')
+                helm repo add "$name" "$repo" > /dev/null
+              done
+          while IFS= read -r f; do
+            d=$(dirname "$f")
+            if yq -e '.dependencies | length > 0' "$f" > /dev/null 2>&1; then
+              echo "Building dependencies: $d"
+              helm dependency build --skip-refresh "$d" > /dev/null
+            fi
+          done < <(find chart -name Chart.yaml -not -path "*/charts/*" | sort)
+
+      - name: Helm lint and template
+        run: |
+          set -euo pipefail
+          while IFS= read -r f; do
+            d=$(dirname "$f")
+            echo "Checking $d"
+            helm lint "$d" > /dev/null
+            extra=()
+            case "$d" in
+              chart/gha-runner/gha-runner-scale-set)
+                extra=(--set system-playground.controllerServiceAccount.name=ci-placeholder --set system-playground.controllerServiceAccount.namespace=arc-runners)
+                ;;
+              chart/home-nas)
+                extra=(--set cephfs.subvolumes.homes=/volumes/csi/homes --set cephfs.subvolumes.shared=/volumes/csi/shared)
+                ;;
+              chart/nvidia-device-plugin)
+                extra=(--namespace nvidia-device-plugin)
+                ;;
+            esac
+            helm template "${extra[@]}" "$d" > /dev/null
+          done < <(find chart -name Chart.yaml -not -path "*/charts/*" | sort)
+
+  terraform:
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
+      # The S3/R2 backends need credentials that CI does not have. Even with
+      # -backend=false Terraform probes EC2 IMDS and fails, so disable it and
+      # let the existing skip_* backend options do the rest.
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.x"
+          terraform_wrapper: false
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+
+      - name: Cache Terraform plugins
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TF_PLUGIN_CACHE_DIR }}
+          key: terraform-plugins-${{ runner.os }}-${{ hashFiles('**/.terraform.lock.hcl', '**/*.tf') }}
+          restore-keys: |
+            terraform-plugins-${{ runner.os }}-
+
+      - name: Terraform fmt, validate, and tflint
+        run: |
+          set -euo pipefail
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          terraform fmt -check -recursive -diff
+          while IFS= read -r d; do
+            echo "Validating $d"
+            terraform -chdir="$d" init -backend=false -input=false -no-color > /dev/null
+            terraform -chdir="$d" validate -no-color
+            tflint --chdir="$d" --format compact
+          done < <(find . -name '*.tf' -not -path '*/.terraform/*' -exec dirname {} \; | sort -u)
+
+  ansible:
+    needs: changes
+    if: needs.changes.outputs.ansible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ansible UPS notify tests
+        run: python3 ansible/roles/nut/files/test_ups_notify.py
