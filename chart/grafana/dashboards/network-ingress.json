@@ -1,0 +1,231 @@
+{
+  "uid": "network-ingress",
+  "title": "Network & Ingress",
+  "tags": [
+    "traefik",
+    "cilium",
+    "hubble",
+    "coredns",
+    "network"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Traefik Requests / sec by Status Code",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, concat(Attributes['service'], ' (', Attributes['code'], ')') AS series, greatest(max(Value) - min(Value), 0) / greatest(dateDiff('second', min(TimeUnix), max(TimeUnix)), 1) AS value FROM default.otel_metrics_sum WHERE MetricName = 'traefik_service_requests_total' AND $__timeFilter(TimeUnix) GROUP BY time, series ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Traefik Avg Request Duration (s)",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, Attributes['service'] AS service, greatest(max(Sum) - min(Sum), 0) / nullIf(greatest(max(Count) - min(Count), 0), 0) AS value FROM default.otel_metrics_histogram WHERE MetricName = 'traefik_service_request_duration_seconds' AND $__timeFilter(TimeUnix) GROUP BY time, service ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Cilium Hubble Drops / sec by Reason",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, Attributes['reason'] AS reason, greatest(max(Value) - min(Value), 0) / greatest(dateDiff('second', min(TimeUnix), max(TimeUnix)), 1) AS value FROM default.otel_metrics_sum WHERE MetricName = 'hubble_drop_total' AND $__timeFilter(TimeUnix) GROUP BY time, reason ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Cilium Hubble Flows Processed / sec",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, Attributes['verdict'] AS verdict, greatest(max(Value) - min(Value), 0) / greatest(dateDiff('second', min(TimeUnix), max(TimeUnix)), 1) AS value FROM default.otel_metrics_sum WHERE MetricName = 'hubble_flows_processed_total' AND $__timeFilter(TimeUnix) GROUP BY time, verdict ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "CoreDNS Responses / sec by Rcode",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, Attributes['rcode'] AS rcode, greatest(max(Value) - min(Value), 0) / greatest(dateDiff('second', min(TimeUnix), max(TimeUnix)), 1) AS value FROM default.otel_metrics_sum WHERE MetricName = 'coredns_dns_responses_total' AND $__timeFilter(TimeUnix) GROUP BY time, rcode ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "CoreDNS Avg Request Duration (s)",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, Attributes['k8s_pod_name'] AS pod, greatest(max(Sum) - min(Sum), 0) / nullIf(greatest(max(Count) - min(Count), 0), 0) AS value FROM default.otel_metrics_histogram WHERE MetricName = 'coredns_dns_request_duration_seconds' AND $__timeFilter(TimeUnix) GROUP BY time, pod ORDER BY time ASC"
+        }
+      ]
+    }
+  ]
+}

@@ -14,6 +14,10 @@ spec:
     - kind: Secret
       name: clickstack-values
       valuesKey: values.yaml
+    - kind: Secret
+      name: clickstack-values
+      valuesKey: grafana-clickhouse-password
+      targetPath: clickstack.hyperdx.secrets.CLICKHOUSE_GRAFANA_PASSWORD
   dependsOn:
     - name: clickhouse-operator
     - name: tailscale-operator

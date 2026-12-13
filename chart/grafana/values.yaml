@@ -1,0 +1,712 @@
+clickhousePassword: ""
+
+grafana:
+  fullnameOverride: grafana
+
+  deploymentStrategy:
+    type: Recreate
+
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                  - orangepi5-1
+                  - orangepi5-2
+
+  plugins:
+    - grafana-clickhouse-datasource
+
+  persistence:
+    enabled: true
+    storageClassName: ceph-block
+    size: 1Gi
+
+  env:
+    GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+
+  envFromSecrets:
+    - name: grafana-clickhouse-secret
+    - name: grafana-discord-secret
+
+  grafana.ini:
+    database:
+      wal: true
+    server:
+      root_url: https://grafana.tailbf9b0.ts.net
+      enable_gzip: true
+    auth:
+      disable_login_form: true
+      disable_signout_menu: true
+    auth.basic:
+      enabled: false
+    auth.proxy:
+      enabled: true
+      header_name: Tailscale-User-Login
+      header_property: username
+      auto_sign_up: true
+      headers: "Name:Tailscale-User-Name"
+      enable_login_token: false
+    users:
+      auto_assign_org: true
+      auto_assign_org_role: Admin
+    analytics:
+      reporting_enabled: false
+      check_for_updates: false
+    dashboards:
+      default_home_dashboard_path: /var/lib/grafana/dashboards/default/cluster-nodes.json
+
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: ClickStack
+          uid: clickstack-clickhouse
+          type: grafana-clickhouse-datasource
+          access: proxy
+          isDefault: true
+          editable: false
+          jsonData:
+            host: clickstack-clickhouse-clickhouse-headless.clickstack.svc.cluster.local
+            port: 8123
+            protocol: http
+            defaultDatabase: default
+            username: grafana_ro
+            queryTimeout: 30
+            dialTimeout: 10
+          secureJsonData:
+            password: $__env{CLICKHOUSE_GRAFANA_PASSWORD}
+
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: default
+          orgId: 1
+          folder: Home Cluster
+          type: file
+          disableDeletion: true
+          editable: false
+          allowUiUpdates: false
+          updateIntervalSeconds: 30
+          options:
+            path: /var/lib/grafana/dashboards/default
+
+  dashboardsConfigMaps:
+    default: grafana-dashboards
+
+  alerting:
+    contactpoints.yaml:
+      apiVersion: 1
+      contactPoints:
+        - orgId: 1
+          name: discord
+          receivers:
+            - uid: discord-home-alerts
+              type: discord
+              settings:
+                url: $__env{DISCORD_WEBHOOK_URL}
+                use_discord_username: false
+
+    policies.yaml:
+      apiVersion: 1
+      policies:
+        - orgId: 1
+          receiver: discord
+          group_by:
+            - alertname
+            - severity
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 4h
+
+    rules.yaml:
+      apiVersion: 1
+      groups:
+        - orgId: 1
+          name: cluster-nodes
+          folder: Home Cluster
+          interval: 1m
+          rules:
+            - uid: node-not-ready
+              title: Node Not Ready
+              condition: C
+              for: 3m
+              noDataState: Alerting
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "Kubernetes node is NotReady"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        ResourceAttributes['k8s.node.name'] AS node,
+                        argMax(Value, TimeUnix) AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'k8s.node.condition_ready'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                      GROUP BY node
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: lt, params: [1] } }] }
+
+            - uid: node-high-memory
+              title: Node Memory > 90%
+              condition: C
+              for: 5m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "Node memory utilization exceeded 90%"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        ResourceAttributes['k8s.node.name'] AS node,
+                        (argMaxIf(Value, TimeUnix, MetricName = 'k8s.node.memory.working_set')
+                          / nullIf(argMaxIf(Value, TimeUnix, MetricName = 'k8s.node.memory.working_set')
+                            + argMaxIf(Value, TimeUnix, MetricName = 'k8s.node.memory.available'), 0)) * 100 AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName IN ('k8s.node.memory.working_set', 'k8s.node.memory.available')
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                      GROUP BY node
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [90] } }] }
+
+            - uid: node-high-disk
+              title: Node Disk > 85%
+              condition: C
+              for: 10m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "Node filesystem utilization exceeded 85%"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        ResourceAttributes['k8s.node.name'] AS node,
+                        (argMaxIf(Value, TimeUnix, MetricName = 'k8s.node.filesystem.usage')
+                          / nullIf(argMaxIf(Value, TimeUnix, MetricName = 'k8s.node.filesystem.capacity'), 0)) * 100 AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName IN ('k8s.node.filesystem.usage', 'k8s.node.filesystem.capacity')
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                      GROUP BY node
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [85] } }] }
+
+            - uid: pod-crashloop
+              title: Pod CrashLoopBackOff / Frequent Restarts
+              condition: C
+              for: 5m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "Container restarted >= 3 times in 15 minutes"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 900, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        concat(ResourceAttributes['k8s.namespace.name'], '/', ResourceAttributes['k8s.pod.name'], '/', ResourceAttributes['k8s.container.name']) AS container,
+                        greatest(max(Value) - min(Value), 0) AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'k8s.container.restarts'
+                        AND TimeUnix >= now() - INTERVAL 15 MINUTE
+                      GROUP BY container
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gte, params: [3] } }] }
+
+        - orgId: 1
+          name: storage-rook-ceph
+          folder: Home Cluster
+          interval: 1m
+          rules:
+            - uid: ceph-health-not-ok
+              title: Rook-Ceph Health Not OK
+              condition: C
+              for: 3m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "Ceph cluster health is WARN (1) or ERR (2)"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        argMax(Value, TimeUnix) AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'ceph_health_status'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+
+            - uid: ceph-osd-down
+              title: Rook-Ceph OSD Down
+              condition: C
+              for: 3m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "One or more Ceph OSDs are down"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        Attributes['ceph_daemon'] AS osd,
+                        argMax(Value, TimeUnix) AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'ceph_osd_up'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                      GROUP BY osd
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: lt, params: [1] } }] }
+
+            - uid: ceph-pool-high-usage
+              title: Rook-Ceph Pool Usage > 80%
+              condition: C
+              for: 10m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "Ceph pool usage exceeded 80%"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        Attributes['pool_id'] AS pool_id,
+                        argMax(Value, TimeUnix) * 100 AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'ceph_pool_percent_used'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                      GROUP BY pool_id
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [80] } }] }
+
+        - orgId: 1
+          name: databases-cnpg
+          folder: Home Cluster
+          interval: 1m
+          rules:
+            - uid: cnpg-db-down
+              title: CloudNativePG Instance Down
+              condition: C
+              for: 3m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "CloudNativePG PostgreSQL instance is down"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        concat(Attributes['k8s_namespace_name'], '/', Attributes['k8s_pod_name']) AS instance,
+                        argMax(Value, TimeUnix) AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'cnpg_collector_up'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                      GROUP BY instance
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: lt, params: [1] } }] }
+
+            - uid: cnpg-backup-failed
+              title: CloudNativePG Backup Failed
+              condition: C
+              for: 5m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "Last CloudNativePG backup failed"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 600, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        concat(Attributes['k8s_namespace_name'], '/', Attributes['k8s_pod_name']) AS instance,
+                        if(argMax(Value, TimeUnix) > toUnixTimestamp(now() - INTERVAL 25 HOUR), 1, 0) AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'cnpg_collector_last_failed_backup_timestamp'
+                        AND TimeUnix >= now() - INTERVAL 10 MINUTE
+                      GROUP BY instance
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+
+        - orgId: 1
+          name: observability-clickstack
+          folder: Home Cluster
+          interval: 1m
+          rules:
+            - uid: clickhouse-down
+              title: ClickHouse Down / Unreachable
+              condition: C
+              for: 3m
+              noDataState: Alerting
+              execErrState: Alerting
+              labels:
+                severity: critical
+              annotations:
+                summary: "ClickHouse is unreachable or not reporting metrics"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        count() AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'ClickHouseMetrics_VersionInteger'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: lt, params: [1] } }] }
+
+            - uid: clickhouse-disk-high
+              title: ClickHouse Disk > 80%
+              condition: C
+              for: 10m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "ClickHouse filesystem usage exceeded 80%"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        (1 - (argMaxIf(Value, TimeUnix, MetricName = 'ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes')
+                          / nullIf(argMaxIf(Value, TimeUnix, MetricName = 'ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes'), 0))) * 100 AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName IN ('ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes', 'ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes')
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [80] } }] }
+
+            - uid: otel-export-failures
+              title: OTel Collector Export Failures
+              condition: C
+              for: 5m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "OTel Collector is failing to export metric/log points"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        MetricName AS metric,
+                        greatest(max(Value) - min(Value), 0) AS value
+                      FROM default.otel_metrics_sum
+                      WHERE MetricName IN ('otelcol_exporter_send_failed_metric_points_total', 'otelcol_exporter_send_failed_log_records_total')
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                      GROUP BY metric
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+
+        - orgId: 1
+          name: network-ingress
+          folder: Home Cluster
+          interval: 1m
+          rules:
+            - uid: traefik-5xx-surge
+              title: Traefik 5xx Error Surge
+              condition: C
+              for: 3m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "Traefik returned >= 10 HTTP 5xx responses in 5 minutes"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        Attributes['service'] AS service,
+                        greatest(max(Value) - min(Value), 0) AS value
+                      FROM default.otel_metrics_sum
+                      WHERE MetricName = 'traefik_service_requests_total'
+                        AND startsWith(Attributes['code'], '5')
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                      GROUP BY service
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gte, params: [10] } }] }
+
+            - uid: coredns-servfail-surge
+              title: CoreDNS SERVFAIL Surge
+              condition: C
+              for: 3m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "CoreDNS returned >= 10 SERVFAIL responses in 5 minutes"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        Attributes['k8s_pod_name'] AS pod,
+                        greatest(max(Value) - min(Value), 0) AS value
+                      FROM default.otel_metrics_sum
+                      WHERE MetricName = 'coredns_dns_responses_total'
+                        AND Attributes['rcode'] = 'SERVFAIL'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                      GROUP BY pod
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gte, params: [10] } }] }
+
+        - orgId: 1
+          name: hardware-ups-nut
+          folder: Home Cluster
+          interval: 1m
+          rules:
+            - uid: ups-on-battery
+              title: UPS On Battery (정전)
+              condition: C
+              for: 1m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "UPS (dongodb-mac-mini / es550) is running on battery (OB)"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        argMax(Value, TimeUnix) AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'network_ups_tools_ups_status'
+                        AND Attributes['flag'] = 'OB'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gte, params: [1] } }] }
+
+            - uid: ups-battery-low
+              title: UPS Battery Low (< 80%)
+              condition: C
+              for: 2m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "UPS battery charge dropped below 80%"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        argMax(Value, TimeUnix) AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'network_ups_tools_battery_charge'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: lt, params: [80] } }] }
+
+            - uid: ups-offline
+              title: UPS Exporter Offline / No Data
+              condition: C
+              for: 5m
+              noDataState: Alerting
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "No UPS metrics received from dongodb-mac-mini for 5 minutes"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        count() AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'network_ups_tools_battery_charge'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: lt, params: [1] } }] }
+
+  livenessProbe:
+    httpGet:
+      path: /api/health
+      port: 3000
+    initialDelaySeconds: 300
+    timeoutSeconds: 30
+    failureThreshold: 10
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

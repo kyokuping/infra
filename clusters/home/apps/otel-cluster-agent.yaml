@@ -1,0 +1,21 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-cluster-agent
+  namespace: flux-system
+spec:
+  interval: 30m
+  releaseName: otel-cluster-agent
+  targetNamespace: otel-agent
+  storageNamespace: otel-agent
+  dependsOn:
+    - name: otel-agent
+  chart:
+    spec:
+      chart: ./chart/otel-cluster-agent
+      reconcileStrategy: Revision
+      interval: 5m
+      sourceRef:
+        kind: GitRepository
+        name: infra
+        namespace: flux-system

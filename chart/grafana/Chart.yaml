@@ -1,0 +1,15 @@
+apiVersion: v2
+name: grafana
+description: Grafana dashboards and alerting backed by ClickStack (ClickHouse)
+annotations:
+  releaseName: grafana
+  namespace: grafana
+
+type: application
+
+version: 0.1.0
+
+dependencies:
+  - name: grafana
+    version: 10.5.15
+    repository: https://grafana.github.io/helm-charts

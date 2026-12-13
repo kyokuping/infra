@@ -1,0 +1,287 @@
+{
+  "uid": "hardware-ups-nut",
+  "title": "Hardware / UPS (NUT)",
+  "tags": [
+    "ups",
+    "nut",
+    "hardware",
+    "mac-mini"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "UPS Line Status (OL)",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "ONLINE (OL)",
+                  "color": "green"
+                },
+                "0": {
+                  "text": "ON BATTERY / OFF",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT argMax(Value, TimeUnix) AS online FROM default.otel_metrics_gauge WHERE MetricName = 'network_ups_tools_ups_status' AND Attributes['flag'] = 'OL' AND $__timeFilter(TimeUnix)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Battery Charge",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 50
+              },
+              {
+                "color": "green",
+                "value": 80
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT argMax(Value, TimeUnix) AS charge FROM default.otel_metrics_gauge WHERE MetricName = 'network_ups_tools_battery_charge' AND $__timeFilter(TimeUnix)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Estimated Runtime",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT argMax(Value, TimeUnix) / 60 AS runtime_min FROM default.otel_metrics_gauge WHERE MetricName = 'network_ups_tools_battery_runtime' AND $__timeFilter(TimeUnix)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "UPS Load",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT argMax(Value, TimeUnix) AS load_pct FROM default.otel_metrics_gauge WHERE MetricName = 'network_ups_tools_ups_load' AND $__timeFilter(TimeUnix)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Battery Charge (%) & Load (%)",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, if(MetricName = 'network_ups_tools_battery_charge', 'Battery Charge %', 'UPS Load %') AS metric, avg(Value) AS value FROM default.otel_metrics_gauge WHERE MetricName IN ('network_ups_tools_battery_charge', 'network_ups_tools_ups_load') AND $__timeFilter(TimeUnix) GROUP BY time, metric ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Estimated Runtime (Minutes)",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, 'Runtime (min)' AS metric, avg(Value) / 60 AS value FROM default.otel_metrics_gauge WHERE MetricName = 'network_ups_tools_battery_runtime' AND $__timeFilter(TimeUnix) GROUP BY time, metric ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Input Voltage & Battery Voltage (V)",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, if(MetricName = 'network_ups_tools_input_voltage', 'Input Voltage', 'Battery Voltage') AS metric, avg(Value) AS value FROM default.otel_metrics_gauge WHERE MetricName IN ('network_ups_tools_input_voltage', 'network_ups_tools_battery_voltage') AND $__timeFilter(TimeUnix) GROUP BY time, metric ORDER BY time ASC"
+        }
+      ]
+    }
+  ]
+}

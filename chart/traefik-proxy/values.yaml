@@ -1,4 +1,15 @@
 traefik:
+  metrics:
+    prometheus: null
+    otlp:
+      enabled: true
+      addEntryPointsLabels: true
+      addRoutersLabels: true
+      addServicesLabels: true
+      pushInterval: 30s
+      http:
+        enabled: true
+        endpoint: http://otel-cluster-agent.otel-agent.svc.cluster.local:4318/v1/metrics
   providers:
     kubernetesCRD:
       allowExternalNameServices: true

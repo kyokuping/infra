@@ -23,6 +23,8 @@ resources:
   - clickstack-values.yaml
   - clickstack.yaml
   - otel-agent.yaml
+  - otel-cluster-agent.yaml
+  - grafana.yaml
   - trivy-operator.yaml
   - storage-namespace.yaml
   - samba-config.yaml

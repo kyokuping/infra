@@ -1,0 +1,289 @@
+{
+  "uid": "observability-clickstack",
+  "title": "Observability (ClickStack)",
+  "tags": [
+    "clickhouse",
+    "clickstack",
+    "otel",
+    "observability"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "ClickHouse Disk Used (%)",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT (1 - (argMaxIf(Value, TimeUnix, MetricName = 'ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes') / nullIf(argMaxIf(Value, TimeUnix, MetricName = 'ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes'), 0))) * 100 AS disk_used_pct FROM default.otel_metrics_gauge WHERE MetricName IN ('ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes', 'ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes') AND $__timeFilter(TimeUnix)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "ClickHouse Memory Tracking",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT argMax(Value, TimeUnix) AS mem_bytes FROM default.otel_metrics_gauge WHERE MetricName = 'ClickHouseMetrics_MemoryTracking' AND $__timeFilter(TimeUnix)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active Queries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT argMax(Value, TimeUnix) AS queries FROM default.otel_metrics_gauge WHERE MetricName = 'ClickHouseMetrics_Query' AND $__timeFilter(TimeUnix)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Active Merges",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT argMax(Value, TimeUnix) AS merges FROM default.otel_metrics_gauge WHERE MetricName = 'ClickHouseMetrics_Merge' AND $__timeFilter(TimeUnix)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "ClickHouse Memory & Mark Cache",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, MetricName AS metric, avg(Value) AS value FROM default.otel_metrics_gauge WHERE MetricName IN ('ClickHouseMetrics_MemoryTracking', 'ClickHouseAsyncMetrics_MarkCacheBytes') AND $__timeFilter(TimeUnix) GROUP BY time, metric ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "ClickHouse Queries / sec (Select & Insert)",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, MetricName AS metric, greatest(max(Value) - min(Value), 0) / greatest(dateDiff('second', min(TimeUnix), max(TimeUnix)), 1) AS value FROM default.otel_metrics_sum WHERE MetricName IN ('ClickHouseProfileEvents_SelectQuery', 'ClickHouseProfileEvents_InsertQuery', 'ClickHouseProfileEvents_FailedQuery') AND $__timeFilter(TimeUnix) GROUP BY time, metric ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "OTel Collector Sent Metric Points & Log Records / sec",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, MetricName AS metric, greatest(max(Value) - min(Value), 0) / greatest(dateDiff('second', min(TimeUnix), max(TimeUnix)), 1) AS value FROM default.otel_metrics_sum WHERE MetricName IN ('otelcol_exporter_sent_metric_points_total', 'otelcol_exporter_sent_log_records_total') AND $__timeFilter(TimeUnix) GROUP BY time, metric ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "OTel Collector Failed Exports (Window)",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, MetricName AS metric, greatest(max(Value) - min(Value), 0) AS value FROM default.otel_metrics_sum WHERE MetricName IN ('otelcol_exporter_send_failed_metric_points_total', 'otelcol_exporter_send_failed_log_records_total') AND $__timeFilter(TimeUnix) GROUP BY time, metric ORDER BY time ASC"
+        }
+      ]
+    }
+  ]
+}

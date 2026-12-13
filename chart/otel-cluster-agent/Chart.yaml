@@ -1,0 +1,15 @@
+apiVersion: v2
+name: otel-cluster-agent
+description: Cluster-wide OpenTelemetry collector (k8s_cluster metrics + OTLP/HTTP ingress)
+annotations:
+  releaseName: otel-cluster-agent
+  namespace: otel-agent
+
+type: application
+
+version: 0.1.0
+
+dependencies:
+  - name: opentelemetry-collector
+    version: 0.175.0
+    repository: https://open-telemetry.github.io/opentelemetry-helm-charts

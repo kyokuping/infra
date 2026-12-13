@@ -9,12 +9,10 @@ opentelemetry-collector:
       enabled: true
     kubernetesAttributes:
       enabled: true
-
-  tolerations:
-    - key: dedicated
-      operator: Equal
-      value: vllm
-      effect: NoSchedule
+    hostMetrics:
+      enabled: true
+    kubeletMetrics:
+      enabled: true
 
   extraEnvs:
     - name: CLICKSTACK_INGESTION_KEY
@@ -39,6 +37,11 @@ opentelemetry-collector:
 
   config:
     receivers:
+      hostmetrics:
+        collection_interval: 30s
+      kubeletstats:
+        collection_interval: 30s
+        insecure_skip_verify: true
       prometheus:
         config:
           scrape_configs:
@@ -204,7 +207,7 @@ opentelemetry-collector:
         logs:
           exporters: [otlp_http/clickstack]
         metrics:
-          receivers: [prometheus]
+          receivers: [prometheus, hostmetrics, kubeletstats]
           processors: [k8s_attributes, memory_limiter, batch]
           exporters: [otlp_http/clickstack]
 

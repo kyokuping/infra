@@ -1,0 +1,244 @@
+{
+  "uid": "databases-cnpg",
+  "title": "Databases (CloudNativePG)",
+  "tags": [
+    "postgresql",
+    "cnpg",
+    "databases"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "PG Instances Up",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 2
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT sum(up) AS instances_up FROM (SELECT Attributes['k8s_pod_name'] AS pod, argMax(Value, TimeUnix) AS up FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_up' AND $__timeFilter(TimeUnix) GROUP BY pod)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total Active Connections",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT sum(conns) AS total_conns FROM (SELECT Attributes['k8s_pod_name'] AS pod, Attributes['datname'] AS db, argMax(Value, TimeUnix) AS conns FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_backends_total' AND $__timeFilter(TimeUnix) GROUP BY pod, db)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Database Size (Total)",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT sum(sz) AS total_size FROM (SELECT Attributes['k8s_namespace_name'] AS ns, Attributes['datname'] AS db, argMax(Value, TimeUnix) AS sz FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_database_size_bytes' AND $__timeFilter(TimeUnix) GROUP BY ns, db)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Connections by Cluster",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, concat(Attributes['k8s_namespace_name'], '/', Attributes['k8s_pod_name']) AS instance, avg(Value) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_backends_total' AND $__timeFilter(TimeUnix) GROUP BY time, instance ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Transactions / sec (Commits + Rollbacks)",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, concat(Attributes['k8s_namespace_name'], ' ', if(MetricName = 'cnpg_pg_stat_database_xact_commit', 'commit', 'rollback')) AS series, greatest(max(Value) - min(Value), 0) / greatest(dateDiff('second', min(TimeUnix), max(TimeUnix)), 1) AS value FROM default.otel_metrics_sum WHERE MetricName IN ('cnpg_pg_stat_database_xact_commit', 'cnpg_pg_stat_database_xact_rollback') AND $__timeFilter(TimeUnix) GROUP BY time, series ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Database Size Over Time",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, concat(Attributes['k8s_namespace_name'], '/', Attributes['datname']) AS db, avg(Value) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_database_size_bytes' AND $__timeFilter(TimeUnix) GROUP BY time, db ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Backup Status by Cluster",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT Attributes['k8s_namespace_name'] AS namespace, Attributes['k8s_pod_name'] AS pod, toDateTime(toUInt64(argMaxIf(Value, TimeUnix, MetricName = 'cnpg_collector_last_available_backup_timestamp'))) AS last_ok_backup, toDateTime(toUInt64(argMaxIf(Value, TimeUnix, MetricName = 'cnpg_collector_last_failed_backup_timestamp'))) AS last_failed_backup FROM default.otel_metrics_gauge WHERE MetricName IN ('cnpg_collector_last_available_backup_timestamp', 'cnpg_collector_last_failed_backup_timestamp') AND $__timeFilter(TimeUnix) GROUP BY namespace, pod ORDER BY namespace"
+        }
+      ]
+    }
+  ]
+}
