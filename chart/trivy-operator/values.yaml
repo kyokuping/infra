@@ -1,6 +1,8 @@
 trivy-operator:
   operator:
-    scanJobsConcurrentLimit: 2
+    scanJobsConcurrentLimit: 1
+    scanJobsRetryDelay: 15m
+    scannerReportTTL: 168h
     scanJobTTL: 10m
     scanJobTimeout: 10m
 
