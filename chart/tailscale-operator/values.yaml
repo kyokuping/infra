@@ -1,6 +1,8 @@
 tailscale-operator:
   apiServerProxyConfig:
     mode: "true"
+  proxyConfig:
+    defaultProxyClass: wired-nodes
   operatorConfig:
     resources:
       requests:

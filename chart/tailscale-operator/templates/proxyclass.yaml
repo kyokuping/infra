@@ -1,0 +1,24 @@
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: wired-nodes
+spec:
+  statefulSet:
+    pod:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - orangepi5-1
+                      - orangepi5-2
+      tailscaleContainer:
+        env:
+          # Pod eth0 MTU is 1280 (Cilium), so default 1280 WireGuard MTU produces
+          # 1340B outer UDP packets that get dropped and fall back to DERP (~20KB/s).
+          # 1180 + 60B WireGuard/UDP overhead = 1240B <= 1280B -> direct LAN speed.
+          - name: TS_DEBUG_MTU
+            value: "1180"
