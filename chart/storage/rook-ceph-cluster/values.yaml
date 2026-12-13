@@ -87,6 +87,10 @@ rook-ceph-cluster:
         parameters: &rbdParameters
           imageFormat: "2"
           imageFeatures: layering
+          # Linux 6.1 vendor kernel on orangepi5 rejects 32-byte Ceph 20.2.4 keys
+          # with 'libceph: secret too big 32' under krbd; rbd-nbd authenticates
+          # in userspace using cephcsi v3.18.2 (Ceph 20.2.4).
+          mounter: rbd-nbd
           csi.storage.k8s.io/provisioner-secret-name: rook-csi-rbd-provisioner
           csi.storage.k8s.io/provisioner-secret-namespace: "{{ .Release.Namespace }}"
           csi.storage.k8s.io/controller-expand-secret-name: rook-csi-rbd-provisioner
