@@ -129,14 +129,14 @@ grafana:
         - orgId: 1
           name: cluster-nodes
           folder: Home Cluster
-          interval: 1m
+          interval: 2m
           rules:
             - uid: node-not-ready
               title: Node Not Ready
               condition: C
               for: 3m
               noDataState: Alerting
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: critical
               annotations:
@@ -168,7 +168,7 @@ grafana:
               condition: C
               for: 5m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: warning
               annotations:
@@ -202,7 +202,7 @@ grafana:
               condition: C
               for: 10m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: warning
               annotations:
@@ -235,7 +235,7 @@ grafana:
               condition: C
               for: 5m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: warning
               annotations:
@@ -265,14 +265,14 @@ grafana:
         - orgId: 1
           name: storage-rook-ceph
           folder: Home Cluster
-          interval: 1m
+          interval: 2m
           rules:
             - uid: ceph-health-not-ok
               title: Rook-Ceph Health Not OK
               condition: C
               for: 3m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: critical
               annotations:
@@ -302,7 +302,7 @@ grafana:
               condition: C
               for: 3m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: critical
               annotations:
@@ -334,7 +334,7 @@ grafana:
               condition: C
               for: 10m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: warning
               annotations:
@@ -364,14 +364,14 @@ grafana:
         - orgId: 1
           name: databases-cnpg
           folder: Home Cluster
-          interval: 1m
+          interval: 2m
           rules:
             - uid: cnpg-db-down
               title: CloudNativePG Instance Down
               condition: C
               for: 3m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: critical
               annotations:
@@ -403,7 +403,7 @@ grafana:
               condition: C
               for: 5m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: warning
               annotations:
@@ -433,12 +433,12 @@ grafana:
         - orgId: 1
           name: observability-clickstack
           folder: Home Cluster
-          interval: 1m
+          interval: 2m
           rules:
             - uid: clickhouse-down
               title: ClickHouse Down / Unreachable
               condition: C
-              for: 3m
+              for: 5m
               noDataState: Alerting
               execErrState: Alerting
               labels:
@@ -470,7 +470,7 @@ grafana:
               condition: C
               for: 10m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: warning
               annotations:
@@ -501,7 +501,7 @@ grafana:
               condition: C
               for: 5m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: warning
               annotations:
@@ -531,14 +531,14 @@ grafana:
         - orgId: 1
           name: network-ingress
           folder: Home Cluster
-          interval: 1m
+          interval: 2m
           rules:
             - uid: traefik-5xx-surge
               title: Traefik 5xx Error Surge
               condition: C
               for: 3m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: warning
               annotations:
@@ -571,7 +571,7 @@ grafana:
               condition: C
               for: 3m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: warning
               annotations:
@@ -609,7 +609,7 @@ grafana:
               condition: C
               for: 1m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: critical
               annotations:
@@ -640,7 +640,7 @@ grafana:
               condition: C
               for: 2m
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: critical
               annotations:
@@ -670,7 +670,7 @@ grafana:
               condition: C
               for: 5m
               noDataState: Alerting
-              execErrState: Error
+              execErrState: KeepLast
               labels:
                 severity: critical
               annotations:

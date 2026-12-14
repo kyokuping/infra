@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: clickstack-clickhouse-pv
+spec:
+  capacity:
+    storage: 20Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-static
+  local:
+    path: /var/lib/clickhouse-data
+  claimRef:
+    namespace: {{ .Release.Namespace }}
+    name: clickhouse-storage-volume-{{ .Release.Name }}-clickhouse-clickhouse-0-0-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - mac-mini-orbstack

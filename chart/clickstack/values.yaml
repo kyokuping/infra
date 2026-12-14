@@ -102,6 +102,7 @@ clickstack:
                 grants:
                   - query: "GRANT SHOW ON *.*, SELECT ON system.*, SELECT ON default.*"
           extraConfig:
+            max_concurrent_queries: 250
             prometheus:
               endpoint: /metrics
               port: 9363
@@ -123,7 +124,7 @@ clickstack:
               number_of_free_entries_in_pool_to_lower_max_size_of_merge: 1
               number_of_free_entries_in_pool_to_execute_optimize_entire_partition: 1
         dataVolumeClaimSpec:
-          storageClassName: ceph-block
+          storageClassName: local-static
           resources:
             requests:
               storage: 20Gi

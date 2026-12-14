@@ -197,6 +197,10 @@ opentelemetry-collector:
                     - __meta_kubernetes_pod_name
                   action: replace
                   target_label: k8s_pod_name
+    processors:
+      batch:
+        timeout: 5s
+        send_batch_size: 2048
     exporters:
       otlp_http/clickstack:
         endpoint: http://clickstack-otel-collector.clickstack.svc.cluster.local:4318
