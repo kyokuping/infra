@@ -21,9 +21,7 @@ grafana:
     - grafana-clickhouse-datasource
 
   persistence:
-    enabled: true
-    storageClassName: ceph-block
-    size: 1Gi
+    enabled: false
 
   env:
     GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
