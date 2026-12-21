@@ -597,6 +597,37 @@ grafana:
                   datasourceUid: __expr__
                   model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gte, params: [10] } }] }
 
+            - uid: rakazo-down
+              title: Rakazo HTTP Probe Down
+              condition: C
+              for: 3m
+              noDataState: Alerting
+              execErrState: KeepLast
+              labels:
+                severity: critical
+              annotations:
+                summary: "Rakazo HTTP health probe failed or returned non-2xx for 3 minutes"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 300, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        countIf(Value = 1 AND Attributes['http.status_class'] = '2xx') AS value
+                      FROM default.otel_metrics_sum
+                      WHERE MetricName = 'httpcheck.status'
+                        AND Attributes['http.url'] = 'http://rakazo-probe.otel-agent.svc.cluster.local:5173/'
+                        AND TimeUnix >= now() - INTERVAL 5 MINUTE
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: lt, params: [1] } }] }
+
         - orgId: 1
           name: hardware-ups-nut
           folder: Home Cluster

@@ -41,6 +41,13 @@ opentelemetry-collector:
     receivers:
       k8s_cluster:
         collection_interval: 30s
+      http_check:
+        collection_interval: 60s
+        targets:
+          - endpoint: http://rakazo-probe.otel-agent.svc.cluster.local:5173/
+            method: GET
+            timeout: 10s
+            disable_keep_alive: true
       otlp:
         protocols:
           grpc: null
@@ -56,7 +63,7 @@ opentelemetry-collector:
         logs: null
         traces: null
         metrics:
-          receivers: [k8s_cluster, otlp]
+          receivers: [k8s_cluster, http_check, otlp]
           processors: [k8s_attributes, memory_limiter, batch]
           exporters: [otlp_http/clickstack]
 

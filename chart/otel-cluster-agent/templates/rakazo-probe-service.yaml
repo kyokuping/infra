@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rakazo-probe
+  annotations:
+    tailscale.com/tailnet-fqdn: rakazo.tailbf9b0.ts.net
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - port: 5173
+      protocol: TCP

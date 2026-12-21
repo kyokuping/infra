@@ -1,3 +1,4 @@
+{{- if .Values.wiredNodesProxyClass.enabled }}
 apiVersion: tailscale.com/v1alpha1
 kind: ProxyClass
 metadata:
@@ -22,3 +23,4 @@ spec:
           # 1180 + 60B WireGuard/UDP overhead = 1240B <= 1280B -> direct LAN speed.
           - name: TS_DEBUG_MTU
             value: "1180"
+{{- end }}

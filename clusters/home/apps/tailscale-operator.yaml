@@ -23,3 +23,9 @@ spec:
         kind: GitRepository
         name: infra
         namespace: flux-system
+  values:
+    wiredNodesProxyClass:
+      enabled: true
+    tailscale-operator:
+      proxyConfig:
+        defaultProxyClass: wired-nodes
