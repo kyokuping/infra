@@ -285,7 +285,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 1,
-          "rawSql": "SELECT countIf(Value = 1 AND Attributes['http.status_class'] = '2xx') AS status FROM default.otel_metrics_sum WHERE MetricName = 'httpcheck.status' AND Attributes['http.url'] = 'http://rakazo-probe.otel-agent.svc.cluster.local:5173/' AND TimeUnix >= now() - INTERVAL 5 MINUTE"
+          "rawSql": "SELECT countIf(Value = 1 AND Attributes['http.status_code'] IN ('200', '403')) AS status FROM default.otel_metrics_sum WHERE MetricName = 'httpcheck.status' AND Attributes['http.url'] = 'http://rakazo-probe.otel-agent.svc.cluster.local:5173/' AND TimeUnix >= now() - INTERVAL 5 MINUTE"
         }
       ]
     },

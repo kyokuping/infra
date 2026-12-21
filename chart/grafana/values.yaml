@@ -606,7 +606,7 @@ grafana:
               labels:
                 severity: critical
               annotations:
-                summary: "Rakazo HTTP health probe failed or returned non-2xx for 3 minutes"
+                summary: "Rakazo HTTP health probe failed or returned unexpected status for 3 minutes"
               data:
                 - refId: A
                   relativeTimeRange: { from: 300, to: 0 }
@@ -616,7 +616,7 @@ grafana:
                     format: 1
                     rawSql: >-
                       SELECT
-                        countIf(Value = 1 AND Attributes['http.status_class'] = '2xx') AS value
+                        countIf(Value = 1 AND Attributes['http.status_code'] IN ('200', '403')) AS value
                       FROM default.otel_metrics_sum
                       WHERE MetricName = 'httpcheck.status'
                         AND Attributes['http.url'] = 'http://rakazo-probe.otel-agent.svc.cluster.local:5173/'
