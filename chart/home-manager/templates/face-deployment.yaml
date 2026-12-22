@@ -1,0 +1,43 @@
+{{- if .Values.faceService.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-face
+  labels:
+    app.kubernetes.io/name: {{ .Release.Name }}-face
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Release.Name }}-face
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Release.Name }}-face
+    spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: face-service
+          image: "{{ .Values.faceService.image.repository }}:{{ .Values.faceService.image.tag }}"
+          imagePullPolicy: {{ .Values.faceService.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.faceService.port }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.faceService.resources | nindent 12 }}
+{{- end }}

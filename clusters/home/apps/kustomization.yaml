@@ -32,4 +32,6 @@ resources:
   - home-nas-cephfs-secrets.yaml
   - home-nas.yaml
   - vllm.yaml
+  - home-manager-db.yaml
+  - home-manager.yaml
   - flux-git-auth.yaml

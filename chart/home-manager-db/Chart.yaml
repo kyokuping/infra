@@ -1,0 +1,9 @@
+apiVersion: v2
+name: home-manager-db
+description: CloudNativePG database for home-manager
+annotations:
+  releaseName: home-manager-db
+  namespace: home-manager
+
+type: application
+version: 0.1.0
