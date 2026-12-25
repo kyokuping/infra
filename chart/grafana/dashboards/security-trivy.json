@@ -1,0 +1,264 @@
+{
+  "uid": "security-trivy",
+  "title": "Security (Trivy Operator)",
+  "tags": [
+    "security",
+    "trivy",
+    "vulnerabilities"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Critical Vulnerabilities (Fixable)",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT coalesce(sum(cnt), 0) AS critical FROM (SELECT Attributes['namespace'] AS ns, Attributes['name'] AS report, argMax(Value, TimeUnix) AS cnt FROM default.otel_metrics_gauge WHERE MetricName = 'trivy_image_vulnerabilities' AND Attributes['severity'] = 'Critical' AND $__timeFilter(TimeUnix) GROUP BY ns, report)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "High Vulnerabilities (Fixable)",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT coalesce(sum(cnt), 0) AS high FROM (SELECT Attributes['namespace'] AS ns, Attributes['name'] AS report, argMax(Value, TimeUnix) AS cnt FROM default.otel_metrics_gauge WHERE MetricName = 'trivy_image_vulnerabilities' AND Attributes['severity'] = 'High' AND $__timeFilter(TimeUnix) GROUP BY ns, report)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Workloads with Critical CVEs",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT countIf(cnt > 0) AS affected_workloads FROM (SELECT Attributes['namespace'] AS ns, Attributes['name'] AS report, argMax(Value, TimeUnix) AS cnt FROM default.otel_metrics_gauge WHERE MetricName = 'trivy_image_vulnerabilities' AND Attributes['severity'] = 'Critical' AND $__timeFilter(TimeUnix) GROUP BY ns, report)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Config Audit Issues (Critical / High)",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT coalesce(sum(cnt), 0) AS issues FROM (SELECT Attributes['namespace'] AS ns, Attributes['name'] AS report, Attributes['severity'] AS sev, argMax(Value, TimeUnix) AS cnt FROM default.otel_metrics_gauge WHERE MetricName = 'trivy_resource_configaudits' AND Attributes['severity'] IN ('Critical', 'High') AND $__timeFilter(TimeUnix) GROUP BY ns, report, sev)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Workloads with Fixable Critical / High Vulnerabilities",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT Attributes['namespace'] AS namespace, Attributes['resource_kind'] AS kind, Attributes['resource_name'] AS workload, Attributes['container_name'] AS container, concat(Attributes['image_repository'], ':', Attributes['image_tag']) AS image, argMaxIf(Value, TimeUnix, Attributes['severity'] = 'Critical') AS critical, argMaxIf(Value, TimeUnix, Attributes['severity'] = 'High') AS high, argMaxIf(Value, TimeUnix, Attributes['severity'] = 'Medium') AS medium FROM default.otel_metrics_gauge WHERE MetricName = 'trivy_image_vulnerabilities' AND Attributes['severity'] IN ('Critical', 'High', 'Medium') AND $__timeFilter(TimeUnix) GROUP BY namespace, kind, workload, container, image HAVING critical > 0 OR high > 0 ORDER BY critical DESC, high DESC, medium DESC LIMIT 50"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Fixable Vulnerabilities Trend by Severity",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": 120000
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT time, severity, sum(cnt) AS value FROM (SELECT $__timeInterval(TimeUnix) AS time, Attributes['severity'] AS severity, Attributes['namespace'] AS ns, Attributes['name'] AS report, argMax(Value, TimeUnix) AS cnt FROM default.otel_metrics_gauge WHERE MetricName = 'trivy_image_vulnerabilities' AND Attributes['severity'] IN ('Critical', 'High', 'Medium') AND $__timeFilter(TimeUnix) GROUP BY time, severity, ns, report) GROUP BY time, severity ORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Config Audit Findings by Namespace",
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickstack-clickhouse"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT ns AS namespace, sumIf(cnt, sev = 'Critical') AS critical, sumIf(cnt, sev = 'High') AS high, sumIf(cnt, sev = 'Medium') AS medium FROM (SELECT Attributes['namespace'] AS ns, Attributes['name'] AS report, Attributes['severity'] AS sev, argMax(Value, TimeUnix) AS cnt FROM default.otel_metrics_gauge WHERE MetricName = 'trivy_resource_configaudits' AND Attributes['severity'] IN ('Critical', 'High', 'Medium') AND $__timeFilter(TimeUnix) GROUP BY ns, report, sev) GROUP BY namespace HAVING critical > 0 OR high > 0 OR medium > 0 ORDER BY critical DESC, high DESC, medium DESC"
+        }
+      ]
+    }
+  ]
+}

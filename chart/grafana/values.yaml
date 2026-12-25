@@ -120,6 +120,13 @@ grafana:
           group_wait: 30s
           group_interval: 5m
           repeat_interval: 4h
+          routes:
+            - receiver: discord
+              object_matchers:
+                - ['category', '=', 'security']
+              group_wait: 1m
+              group_interval: 10m
+              repeat_interval: 24h
 
     rules.yaml:
       apiVersion: 1
@@ -723,6 +730,45 @@ grafana:
                 - refId: C
                   datasourceUid: __expr__
                   model: { type: threshold, expression: B, conditions: [{ evaluator: { type: lt, params: [1] } }] }
+
+        - orgId: 1
+          name: security-trivy
+          folder: Home Cluster
+          interval: 10m
+          rules:
+            - uid: trivy-critical-fixable-vulns
+              title: Trivy Critical Fixable Vulnerabilities
+              condition: C
+              for: 15m
+              noDataState: OK
+              execErrState: KeepLast
+              labels:
+                severity: warning
+                category: security
+              annotations:
+                summary: "Workload image has fixable CRITICAL vulnerabilities (fixedVersion available)"
+              data:
+                - refId: A
+                  relativeTimeRange: { from: 600, to: 0 }
+                  datasourceUid: clickstack-clickhouse
+                  model:
+                    queryType: sql
+                    format: 1
+                    rawSql: >-
+                      SELECT
+                        concat(Attributes['namespace'], '/', Attributes['resource_name'], ' (', Attributes['image_repository'], ':', Attributes['image_tag'], ')') AS workload,
+                        argMax(Value, TimeUnix) AS value
+                      FROM default.otel_metrics_gauge
+                      WHERE MetricName = 'trivy_image_vulnerabilities'
+                        AND Attributes['severity'] = 'Critical'
+                        AND TimeUnix >= now() - INTERVAL 10 MINUTE
+                      GROUP BY workload
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model: { type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }
 
   livenessProbe:
     httpGet:

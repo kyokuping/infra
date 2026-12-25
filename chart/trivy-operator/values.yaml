@@ -12,6 +12,7 @@ trivy-operator:
     exposedSecretScannerEnabled: false
 
   trivy:
+    ignoreUnfixed: true
     configFile:
       cache:
         backend: memory
