@@ -1,9 +1,0 @@
-apiVersion: v2
-name: home-manager
-description: Home dashboard for Toss Front 1.5 and Tailscale web
-annotations:
-  releaseName: home-manager
-  namespace: home-manager
-
-type: application
-version: 0.1.0

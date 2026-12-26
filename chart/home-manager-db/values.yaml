@@ -1,5 +1,0 @@
-database:
-  name: homemanager
-  owner: homemanager
-  storageClass: ceph-block
-  size: 5Gi
